@@ -1,0 +1,300 @@
+<html>
+<title>CTF Vault</title>
+<style>
+/* layout: header (search + new) -> filter rail (categories/tags) -> card grid; detail opens as a side panel on desktop, full screen on phone */
+:root{
+  --bg:#0f1416; --bg2:#161d20; --bg3:#1d262a; --line:#2a353a; --line2:#39474d;
+  --fg:#e7edef; --mut:#8ea0a6; --mut2:#5e6f74;
+  --accent:#d9a441; --accent-fg:#1b1406;
+  --ok:#4caf7d; --warn:#d9a441; --crit:#d9644a;
+  --code-bg:#0a0e10; --code-fg:#9fd8c0;
+  --font-disp:'IBM Plex Mono',ui-monospace,Menlo,monospace;
+  --font-body:'IBM Plex Sans',system-ui,sans-serif;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){ color-scheme: dark; } }
+:root[data-theme="dark"]{ color-scheme: dark; }
+@media (prefers-color-scheme: light){
+  :root:not([data-theme="dark"]){
+    --bg:#f3f1ea; --bg2:#ffffff; --bg3:#ebe7dc; --line:#d8d2c2; --line2:#c5bda7;
+    --fg:#1c1a15; --mut:#6b6354; --mut2:#8a8372;
+    --accent:#9a6a1f; --accent-fg:#fff8ec;
+    --ok:#2f7a53; --warn:#9a6a1f; --crit:#a3402c;
+    --code-bg:#fbf9f3; --code-fg:#3a5c4d;
+    color-scheme: light;
+  }
+}
+:root[data-theme="light"]{
+  --bg:#f3f1ea; --bg2:#ffffff; --bg3:#ebe7dc; --line:#d8d2c2; --line2:#c5bda7;
+  --fg:#1c1a15; --mut:#6b6354; --mut2:#8a8372;
+  --accent:#9a6a1f; --accent-fg:#fff8ec;
+  --ok:#2f7a53; --warn:#9a6a1f; --crit:#a3402c;
+  --code-bg:#fbf9f3; --code-fg:#3a5c4d;
+  color-scheme: light;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--font-body);line-height:1.5;font-size:15px}
+h1,h2,h3{font-family:var(--font-disp);font-weight:600;letter-spacing:.2px}
+code,pre,.mono{font-family:var(--font-disp)}
+a{color:var(--accent)}
+button{font:inherit;cursor:pointer}
+input,textarea,select{font:inherit;color:var(--fg);background:var(--bg3);border:1px solid var(--line2);border-radius:6px;padding:7px 9px}
+textarea{width:100%;resize:vertical}
+.btn{background:var(--bg3);border:1px solid var(--line2);color:var(--fg);border-radius:7px;padding:8px 13px;white-space:nowrap}
+.btn:hover{border-color:var(--accent)}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:var(--accent-fg);font-weight:600}
+.btn.ghost{background:none;border:1px solid transparent;color:var(--mut)}
+.btn.ghost:hover{color:var(--fg)}
+.btn.sm{padding:4px 9px;font-size:13px;border-radius:6px}
+
+header{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg2);border-bottom:1px solid var(--line);padding:12px max(16px,env(safe-area-inset-left,0px)) 12px max(16px,env(safe-area-inset-right,0px));display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg2)}
+header h1{font-size:16px;margin:0;display:flex;align-items:center;gap:6px}
+header h1 .dot{width:8px;height:8px;border-radius:50%;background:var(--accent)}
+.search{flex:1;min-width:140px;position:relative}
+.search input{width:100%;padding-left:30px}
+.search::before{content:"⌕";position:absolute;left:9px;top:50%;transform:translateY(-50%);color:var(--mut2);font-size:15px}
+
+.shell{display:grid;grid-template-columns:220px 1fr;gap:0;max-width:1200px;margin:0 auto}
+@media (max-width:760px){.shell{grid-template-columns:1fr}}
+aside{padding:16px max(14px,env(safe-area-inset-left,0px)) 16px 16px;border-right:1px solid var(--line)}
+@media (max-width:760px){aside{border-right:0;border-bottom:1px solid var(--line);padding:12px max(16px,env(safe-area-inset-left,0px)) 12px max(16px,env(safe-area-inset-right,0px))}}
+aside h3{font-size:11px;text-transform:uppercase;letter-spacing:1px;color:var(--mut);margin:14px 0 6px}
+aside h3:first-child{margin-top:0}
+.filtlist{display:flex;flex-direction:column;gap:1px}
+.filtlist button{all:unset;cursor:pointer;display:flex;justify-content:space-between;gap:6px;padding:5px 7px;border-radius:5px;color:var(--mut);font-size:13.5px}
+.filtlist button:hover{background:var(--bg3);color:var(--fg)}
+.filtlist button.on{background:var(--bg3);color:var(--accent);font-weight:600}
+.filtlist button .n{color:var(--mut2);font-size:12px}
+.tagcloud{display:flex;flex-wrap:wrap;gap:5px}
+.tag{font-family:var(--font-disp);font-size:11.5px;padding:2px 8px;border-radius:99px;border:1px solid var(--line2);color:var(--mut);background:var(--bg3)}
+.tag.on{border-color:var(--accent);color:var(--accent)}
+.tag.btn{cursor:pointer}
+
+main{padding:16px max(16px,env(safe-area-inset-right,0px)) 60px 16px}
+.toolbar{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap}
+.count{color:var(--mut);font-size:13px}
+.empty{color:var(--mut);padding:40px 10px;text-align:center}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
+.card{background:var(--bg2);border:1px solid var(--line);border-radius:9px;padding:13px;cursor:pointer;display:flex;flex-direction:column;gap:6px;min-width:0}
+.card:hover{border-color:var(--line2)}
+.card.quick{border-left:3px solid var(--accent)}
+.card .top{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+.card h4{margin:0;font-size:14.5px;font-weight:600;min-width:0;overflow-wrap:break-word}
+.pill{font-size:10.5px;padding:2px 7px;border-radius:99px;white-space:nowrap;font-family:var(--font-disp)}
+.pill.web{background:#2a4a52;color:#9fd8e8}.pill.pwn{background:#4a2a3a;color:#e8a9c2}
+.pill.crypto{background:#3a3a1f;color:#e0d48a}.pill.priv{background:#2a3a24;color:#a8d88a}
+.pill.forense{background:#332a44;color:#c3a9e8}.pill.rede{background:#1f3a3a;color:#8ad8d4}
+.pill.outro{background:var(--bg3);color:var(--mut)}
+.card .snip{color:var(--mut);font-size:12.5px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.card .tags{display:flex;flex-wrap:wrap;gap:4px}
+.card .meta{color:var(--mut2);font-size:11px;font-family:var(--font-disp)}
+
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:20;display:flex;justify-content:flex-end}
+.overlay[hidden]{display:none}
+.panel{background:var(--bg);width:min(560px,100%);height:100%;overflow:auto;border-left:1px solid var(--line);padding:18px max(18px,env(safe-area-inset-right,0px)) 40px max(18px,env(safe-area-inset-left,0px))}
+.panel .phead{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px}
+.field{display:flex;flex-direction:column;gap:4px;margin-bottom:12px}
+.field label{font-size:11.5px;text-transform:uppercase;letter-spacing:.5px;color:var(--mut)}
+.field .hint{font-size:12px;color:var(--mut2);font-weight:400;text-transform:none;letter-spacing:0}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.chk{flex-direction:row;align-items:center;gap:8px}
+.chk input{width:auto}
+pre.code{background:var(--code-bg);color:var(--code-fg);border:1px solid var(--line);border-radius:7px;padding:10px;overflow-x:auto;white-space:pre-wrap;word-break:break-word;font-size:13px;margin:0}
+.viewblock{margin-bottom:16px}
+.viewblock h3{font-size:11.5px;text-transform:uppercase;letter-spacing:.5px;color:var(--mut);margin:0 0 5px}
+.viewblock .txt{white-space:pre-wrap}
+.reflist a{display:block;word-break:break-all;font-size:13px;margin-bottom:3px}
+
+#toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--bg3);border:1px solid var(--accent);color:var(--fg);padding:8px 16px;border-radius:99px;font-size:13px;z-index:30;display:none}
+.hidden{display:none!important}
+footer{text-align:center;color:var(--mut2);font-size:11.5px;padding:10px 16px 24px}
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+
+<header>
+  <h1><span class="dot"></span>CTF Vault</h1>
+  <div class="search"><input id="q" placeholder="Buscar por título, técnica, payload, tag…"></div>
+  <button class="btn ghost sm" id="btnQuick">⚡ atalhos</button>
+  <button class="btn ghost sm" id="btnExport">Exportar</button>
+  <button class="btn ghost sm" id="btnImport">Importar</button>
+  <button class="btn pri" id="btnNew">+ Nova nota</button>
+  <input type="file" id="fileImp" accept=".json" hidden>
+</header>
+
+<div class="shell">
+  <aside>
+    <h3>Categoria</h3>
+    <div class="filtlist" id="catList"></div>
+    <h3>Tags</h3>
+    <div class="tagcloud" id="tagCloud"></div>
+  </aside>
+  <main>
+    <div class="toolbar">
+      <span class="count" id="countLbl"></span>
+      <select id="sortSel">
+        <option value="recent">Mais recentes</option>
+        <option value="old">Mais antigas</option>
+        <option value="az">Título (A–Z)</option>
+      </select>
+    </div>
+    <div id="results"></div>
+  </main>
+</div>
+
+<div class="overlay" id="overlay" hidden>
+  <div class="panel" id="panel"></div>
+</div>
+<div id="toast"></div>
+<footer>CTF Vault · dados salvos apenas neste navegador (localStorage) · use "Exportar" para backup ou para levar para outro dispositivo</footer>
+
+<script>
+'use strict';
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const KEY='ctfvault.v1';
+
+const CATS=[['web','Web'],['pwn','Pwn / Binário'],['crypto','Cripto'],['priv','Privesc / Pós-exploração'],['forense','Forense / Perícia'],['rede','Rede / Infra'],['outro','Outro']];
+
+function load(){try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&Array.isArray(d.notes))return d}catch(e){}return{notes:seed()}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(DB))}catch(e){toast('Falha ao salvar (armazenamento cheio ou bloqueado)')}}
+function seed(){
+ const n=t=>Object.assign({id:uid(),criadoEm:new Date().toISOString(),cat:'web',tags:[],ctf:'',data:'',quick:false,contexto:'',indicio:'',tecnica:'',payload:'',refs:''},t);
+ return[
+  n({titulo:'Exemplo — SSTI em Jinja2',cat:'web',tags:['ssti','jinja2','template-injection'],ctf:'(exemplo)',quick:true,
+    contexto:'Campo de input é refletido na página e aceita sintaxe de template (ex: {{7*7}} vira 49).',
+    indicio:'Entrada refletida processa expressões {{ }} ou ${ } em vez de mostrar o texto literal.',
+    tecnica:'Server-Side Template Injection: o motor de template avalia a entrada do usuário como código. Em Jinja2/Python, dá para subir de leitura de variável até RCE encadeando acesso a __class__ / __mro__ / __subclasses__ até achar uma classe que permita executar comando.',
+    payload:"{{ self.__init__.__globals__.__builtins__.__import__('os').popen('id').read() }}",
+    refs:'https://portswigger.net/research/server-side-template-injection'}),
+  n({titulo:'Exemplo — Reaproveitar credencial de .env vazado',cat:'priv',tags:['credential-reuse','enumeration'],ctf:'(exemplo)',quick:true,
+    contexto:'Shell como www-data; achei um .env ou arquivo de config com senha de banco/serviço.',
+    indicio:'Qualquer arquivo de config legível com usuário/senha — sempre testar a mesma senha para usuários do sistema (su, ssh) antes de procurar exploit de kernel.',
+    tecnica:'Reuso de senha entre serviço e sistema operacional é extremamente comum em CTF. Testar antes de ir para rotas mais custosas.',
+    payload:'su - <usuario> (ou) ssh <usuario>@alvo, usando a senha achada no .env/config',
+    refs:''})]}
+let DB=load();
+let state={q:'',cat:null,tag:null,sort:'recent',editingId:null};
+
+function allTags(){const m=new Map();DB.notes.forEach(n=>(n.tags||[]).forEach(t=>m.set(t,(m.get(t)||0)+1)));return[...m.entries()].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0]))}
+function filtered(){
+ let r=DB.notes.slice();
+ if(state.cat)r=r.filter(n=>n.cat===state.cat);
+ if(state.tag)r=r.filter(n=>(n.tags||[]).includes(state.tag));
+ if(state.quickOnly)r=r.filter(n=>n.quick);
+ const q=state.q.trim().toLowerCase();
+ if(q)r=r.filter(n=>[n.titulo,n.contexto,n.indicio,n.tecnica,n.payload,n.refs,n.ctf,(n.tags||[]).join(' ')].join(' ').toLowerCase().includes(q));
+ if(state.sort==='recent')r.sort((a,b)=>b.criadoEm.localeCompare(a.criadoEm));
+ else if(state.sort==='old')r.sort((a,b)=>a.criadoEm.localeCompare(b.criadoEm));
+ else r.sort((a,b)=>a.titulo.localeCompare(b.titulo));
+ return r}
+
+function render(){
+ $('#catList').innerHTML=`<button class="${!state.cat?'on':''}" data-cat="">Todas <span class="n">${DB.notes.length}</span></button>`+
+   CATS.map(([k,l])=>{const n=DB.notes.filter(x=>x.cat===k).length;return `<button class="${state.cat===k?'on':''}" data-cat="${k}">${l} <span class="n">${n}</span></button>`}).join('');
+ $('#tagCloud').innerHTML=allTags().map(([t,n])=>`<span class="tag btn ${state.tag===t?'on':''}" data-tag="${esc(t)}">#${esc(t)} <span style="opacity:.6">${n}</span></span>`).join('')||'<span style="color:var(--mut2);font-size:12.5px">nenhuma ainda</span>';
+ const list=filtered();
+ $('#countLbl').textContent=`${list.length} nota${list.length===1?'':'s'}`+(state.quickOnly?' · modo atalhos':'');
+ $('#results').innerHTML=list.length?`<div class="grid">${list.map(card).join('')}</div>`:`<div class="empty">Nenhuma nota encontrada.${state.q||state.cat||state.tag?' Tente limpar os filtros.':' Clique em “+ Nova nota” para começar.'}</div>`;
+}
+function card(n){
+ const d=new Date(n.criadoEm);const ds=isNaN(d)?'':d.toLocaleDateString('pt-BR');
+ return `<div class="card ${n.quick?'quick':''}" data-open="${n.id}">
+   <div class="top"><h4>${esc(n.titulo||'(sem título)')}</h4><span class="pill ${n.cat||'outro'}">${esc((CATS.find(c=>c[0]===n.cat)||['','Outro'])[1])}</span></div>
+   <div class="snip">${esc(n.indicio||n.contexto||'')}</div>
+   <div class="tags">${(n.tags||[]).slice(0,5).map(t=>`<span class="tag">#${esc(t)}</span>`).join('')}</div>
+   <div class="meta">${ds}${n.ctf?' · '+esc(n.ctf):''}${n.quick?' · ⚡ atalho':''}</div>
+ </div>`}
+
+function openView(n){
+ $('#panel').innerHTML=`
+  <div class="phead"><h2 style="margin:0;font-size:17px">${esc(n.titulo||'(sem título)')}</h2><div style="display:flex;gap:6px"><button class="btn sm" id="pEdit">Editar</button><button class="btn ghost sm" id="pClose">Fechar</button></div></div>
+  <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px"><span class="pill ${n.cat||'outro'}">${esc((CATS.find(c=>c[0]===n.cat)||['','Outro'])[1])}</span>${(n.tags||[]).map(t=>`<span class="tag">#${esc(t)}</span>`).join('')}${n.quick?'<span class="pill priv">⚡ atalho</span>':''}</div>
+  ${n.ctf?`<div class="viewblock"><h3>CTF de origem</h3><div class="txt">${esc(n.ctf)}</div></div>`:''}
+  ${n.contexto?`<div class="viewblock"><h3>Contexto</h3><div class="txt">${esc(n.contexto)}</div></div>`:''}
+  ${n.indicio?`<div class="viewblock"><h3>Indício / como reconhecer</h3><div class="txt">${esc(n.indicio)}</div></div>`:''}
+  ${n.tecnica?`<div class="viewblock"><h3>Técnica / explicação</h3><div class="txt">${esc(n.tecnica)}</div></div>`:''}
+  ${n.payload?`<div class="viewblock"><h3>Payload / comando</h3><pre class="code">${esc(n.payload)}</pre></div>`:''}
+  ${n.refs?`<div class="viewblock"><h3>Referências</h3><div class="reflist">${n.refs.split('\n').filter(Boolean).map(r=>/^https?:\/\//.test(r.trim())?`<a href="${esc(r.trim())}" target="_blank" rel="noopener noreferrer">${esc(r.trim())}</a>`:`<div>${esc(r)}</div>`).join('')}</div></div>`:''}
+  <div class="viewblock"><h3>Registrado em</h3><div class="txt mono" style="color:var(--mut)">${new Date(n.criadoEm).toLocaleString('pt-BR')}</div></div>
+  <button class="btn ghost sm" id="pDel" style="color:var(--crit)">Excluir nota</button>`;
+ $('#overlay').hidden=false;
+ $('#pClose').onclick=closePanel;
+ $('#pEdit').onclick=()=>openForm(n.id);
+ $('#pDel').onclick=()=>{if(confirm('Excluir esta nota permanentemente?')){DB.notes=DB.notes.filter(x=>x.id!==n.id);save();closePanel();render()}};
+}
+function closePanel(){$('#overlay').hidden=true}
+
+function openForm(id){
+ const n=id?DB.notes.find(x=>x.id===id):{id:uid(),criadoEm:new Date().toISOString(),cat:'web',tags:[],quick:false,titulo:'',ctf:'',contexto:'',indicio:'',tecnica:'',payload:'',refs:''};
+ state.editingId=n.id;
+ $('#panel').innerHTML=`
+  <div class="phead"><h2 style="margin:0;font-size:17px">${id?'Editar nota':'Nova nota'}</h2><button class="btn ghost sm" id="pClose">Fechar</button></div>
+  <form id="noteForm">
+   <div class="field"><label>Título</label><input name="titulo" required value="${esc(n.titulo)}" placeholder="Ex.: SSTI em Jinja2 via campo de busca"></div>
+   <div class="row2">
+    <div class="field"><label>Categoria</label><select name="cat">${CATS.map(([k,l])=>`<option value="${k}" ${n.cat===k?'selected':''}>${l}</option>`).join('')}</select></div>
+    <div class="field"><label>CTF de origem <span class="hint">(opcional — onde você viu isso)</span></label><input name="ctf" value="${esc(n.ctf)}" placeholder="Ex.: HackTheBox - Nome"></div>
+   </div>
+   <div class="field"><label>Tags <span class="hint">separadas por vírgula</span></label><input name="tags" value="${esc((n.tags||[]).join(', '))}" placeholder="ssti, jinja2, rce"></div>
+   <div class="field"><label>Contexto <span class="hint">em que situação isso apareceu</span></label><textarea name="contexto" rows="2">${esc(n.contexto)}</textarea></div>
+   <div class="field"><label>Indício <span class="hint">o que te faz suspeitar disso da próxima vez</span></label><textarea name="indicio" rows="2">${esc(n.indicio)}</textarea></div>
+   <div class="field"><label>Técnica / explicação</label><textarea name="tecnica" rows="4">${esc(n.tecnica)}</textarea></div>
+   <div class="field"><label>Payload / comando que funcionou</label><textarea name="payload" rows="3" class="mono">${esc(n.payload)}</textarea></div>
+   <div class="field"><label>Referências <span class="hint">uma por linha</span></label><textarea name="refs" rows="2">${esc(n.refs)}</textarea></div>
+   <label class="field chk"><input type="checkbox" name="quick" ${n.quick?'checked':''}> Marcar como atalho de reconhecimento rápido (aparece em "⚡ atalhos")</label>
+   <div style="display:flex;gap:8px;margin-top:6px"><button class="btn pri" type="submit">Salvar</button><button class="btn ghost" type="button" id="pCancel">Cancelar</button></div>
+  </form>`;
+ $('#overlay').hidden=false;
+ $('#pClose').onclick=$('#pCancel').onclick=closePanel;
+ $('#noteForm').onsubmit=e=>{
+  e.preventDefault();
+  const fd=new FormData(e.target);
+  const rec={id:n.id,criadoEm:n.criadoEm,titulo:fd.get('titulo').trim(),cat:fd.get('cat'),ctf:fd.get('ctf').trim(),
+    tags:fd.get('tags').split(',').map(t=>t.trim().toLowerCase()).filter(Boolean),
+    contexto:fd.get('contexto').trim(),indicio:fd.get('indicio').trim(),tecnica:fd.get('tecnica').trim(),
+    payload:fd.get('payload'),refs:fd.get('refs').trim(),quick:!!fd.get('quick')};
+  const i=DB.notes.findIndex(x=>x.id===n.id);
+  if(i>-1)DB.notes[i]=rec;else DB.notes.push(rec);
+  save();closePanel();render();toast('Nota salva');
+ };
+}
+
+function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.display='none',2200)}
+function downloadViaBlob(name,data){
+ const a=document.createElement('a');
+ a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));
+ a.download=name;document.body.appendChild(a);a.click();a.remove();
+ setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+}
+async function download(name,data){
+ try{downloadViaBlob(name,data);toast('Download iniciado')}catch(e){toast('Não foi possível baixar o arquivo')}
+}
+
+document.addEventListener('click',e=>{
+ const open=e.target.closest('[data-open]');if(open){openView(DB.notes.find(x=>x.id===open.dataset.open));return}
+ const cat=e.target.closest('[data-cat]');if(cat){state.cat=cat.dataset.cat||null;render();return}
+ const tag=e.target.closest('[data-tag]');if(tag){state.tag=state.tag===tag.dataset.tag?null:tag.dataset.tag;render();return}
+ if(e.target===$('#overlay'))closePanel();
+});
+$('#btnNew').onclick=()=>openForm(null);
+$('#btnQuick').onclick=()=>{state.quickOnly=!state.quickOnly;$('#btnQuick').classList.toggle('pri',state.quickOnly);$('#btnQuick').classList.toggle('ghost',!state.quickOnly);render()};
+$('#q').addEventListener('input',e=>{state.q=e.target.value;render()});
+$('#sortSel').addEventListener('change',e=>{state.sort=e.target.value;render()});
+$('#btnExport').onclick=()=>download(`ctf-vault-${new Date().toISOString().slice(0,10)}.json`,JSON.stringify(DB,null,1));
+$('#btnImport').onclick=()=>$('#fileImp').click();
+$('#fileImp').addEventListener('change',e=>{
+ const f=e.target.files[0];if(!f)return;const r=new FileReader();
+ r.onload=()=>{try{const o=JSON.parse(r.result);if(!o||!Array.isArray(o.notes))throw 0;
+   const mode=DB.notes.length?confirm('Já existem notas salvas.\nOK = mesclar com o arquivo importado\nCancelar = substituir tudo pelo arquivo importado'):true;
+   if(mode)DB.notes=DB.notes.concat(o.notes.map(n=>({...n,id:DB.notes.some(x=>x.id===n.id)?uid():n.id})));
+   else DB.notes=o.notes;
+   save();render();toast('Importado com sucesso');
+ }catch(err){toast('Arquivo inválido')}};
+ r.readAsText(f);e.target.value='';
+});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closePanel()});
+
+render();
+</script>
+</html>
